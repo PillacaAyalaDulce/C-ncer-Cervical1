@@ -1,0 +1,1127 @@
+---
+title: "CANCER CERVICAL"
+author: "PILLACA AYALA DULCE MARIEL"
+format: html
+editor: visual
+---
+
+## A. DOCUMENTACIÓN EN QUARTO DE LA IMPORTACIÓN Y EXPORTACIÓN DEL DATASET ASIGNADO.
+
+```{r}
+#| message: false
+#| warning: false
+
+library(rio)
+library(dplyr)
+library(skimr)
+library(janitor)
+library(here)
+
+# Importar el archivo (con su extensión .csv o .xlsx)
+data_cancer_cervical <- import(here("data", "conoc_actit_factor_cancer_cervical.csv"))
+
+# Explorar la estructura
+glimpse(data_cancer_cervical)
+```
+
+## B.DOCUMENTACIÓN SOBRE LIMPIEZA DE DATOS Y TRANSFORMACIÓN
+
+```{r}
+#| message: false
+#| warning: false
+
+# Estandarizamos nombres y recodificar variables
+data_limpia <- data_cancer_cervical %>% 
+  clean_names() %>% 
+  mutate(
+    grupo_edad = case_when(
+      edad < 30 ~ "Menor de 30",
+      edad >= 30 & edad <= 50 ~ "30 a 50 años",
+      edad > 50 ~ "Mayor de 50"
+    ),
+    estado_civil_rec = case_when(
+      e_marital %in% c("casada", "conviviente") ~ "Con pareja",
+      e_marital %in% c("soltera", "divorciada", "viuda") ~ "Sin pareja",
+      TRUE ~ e_marital
+    )
+  )
+
+glimpse(data_limpia)
+```
+
+### EXPORTACIÓN DEL DATASET LIMPIO
+
+```{r}
+#| message: false
+#| warning: false
+
+export(data_limpia, here("resultados", "data_cancer_limpia.csv"))
+```
+
+# SEMANA 04: ESTADÍSTICOS DESCRIPTOS Y TABLA 1
+
+## a. Procedimiento para resumir datos
+
+```{r}
+#| message: false
+#| warning: false
+
+# Cargamos las librerías necesarias
+library(rio)
+library(dplyr)
+library(janitor)
+library(here)
+library(gtsummary) # Paquete clave para la Tabla 1
+# Cargamos la base de datos limpia
+data_limpia <- import(here("resultados", "data_cancer_limpia.csv"))
+
+# Resumen rápido de variables cuantitativas y cualitativas
+summary(data_limpia)
+```
+
+**Interpretación:**
+
+Mediante este procedimiento se realizó una primera inspección del dataset limpio `data_cancer_limpia.csv` utilizando la función `summary()`. Esto nos permite verificar la distribución de nuestras variables cuantitativas (como la media y mediana de la edad) y la frecuencia absoluta de nuestras variables cualitativas (como el nivel educativo, estado civil, conocimientos, actitudes y prácticas frente al cáncer cervical) antes de estructurar la tabla definitiva.
+
+## b. Creación de la Tabla 1
+
+```{r}
+#| message: false
+#| warning: false
+
+# Generamos la Tabla 1 ajustada
+tabla_1 <- data_limpia %>% 
+  select(edad, grupo_edad, estado_civil_rec, n_educacion, conocimiento, actitud, practica) %>% 
+  tbl_summary(
+    by = actitud, # Agrupa según la actitud
+    statistic = list(
+      all_continuous() ~ "{mean} (SD: {sd})",
+      all_categorical() ~ "{n} ({p}%)"
+    ),
+    digits = all_continuous() ~ 1,
+    label = list(
+      edad ~ "Edad (años)",
+      grupo_edad ~ "Grupo de edad",
+      estado_civil_rec ~ "Estado civil recodificado",
+      n_educacion ~ "Nivel educativo",
+      conocimiento ~ "Nivel de conocimiento",
+      practica ~ "Práctica preventiva"
+    ),
+    missing_text = "(Valores perdidos)"
+  ) %>% 
+  add_overall() %>% # Agrega la columna del Total de forma automática
+  add_p() %>%       # Calcula el p-valor
+  bold_labels()
+
+# Mostrar la tabla
+tabla_1
+```
+
+**Interpretación de la Tabla 1:**
+
+La Tabla 1 sintetiza las características sociodemográficas y clínicas de la población evaluada, dividida según su tipo de actitud (positiva o negativa) frente a la prevención del cáncer cervical:
+
+- **Variables cuantitativas:** La edad se presenta como media y desviación estándar ($\text{Media} \pm \text{SD}$).
+
+- **Variables cualitativas:** Para el grupo de edad, estado civil recodificado, nivel educativo, conocimiento y práctica preventiva, se muestran sus frecuencias absolutas y porcentajes ($n, \%$).
+
+- **Columna Total:** Permite visualizar la distribución global de la muestra ($N$ total).
+
+- **Valor** $p$ **(**$p$**-value):** Muestra la significancia estadística obtenida mediante pruebas de hipótesis (como Chi-cuadrada o Test exacto de Fisher) para identificar si existen diferencias significativas entre los grupos de actitud. Un valor de $p < 0.05$ indicaría una asociación estadísticamente significativa entre la variable evaluada y la actitud del paciente.
+
+## c. Tabla 2
+
+```{r}
+#| message: false
+#| warning: false
+
+library(gtsummary)
+library(gt)
+
+# Convertimos la Tabla 1 a formato gt y aplicamos un diseño estilizado
+tabla_1 %>% 
+  as_gt() %>% 
+  tab_header(
+    title = md("**Tabla 1. Características Socio-demográficas y Clínicas**"),
+    subtitle = "Distribución según la actitud frente a la prevención del cáncer cervical"
+  ) %>% 
+  opt_stylize(style = 1, color = "blue")
+```
+
+> **Interpretación:**
+>
+> La Tabla 1 estilizada mediante el paquete `gt` presenta la distribución detallada de las características sociodemográficas y clínicas según el tipo de actitud (positiva vs. negativa) frente a la prevención del cáncer cervical:
+>
+> - **Estructura visual:** Se incorpora un formato gráfico estilizado en azul con encabezados estructurados (`title` y `subtitle`), optimizando la legibilidad para presentaciones ejecutivas e informes científicos.
+>
+> - **Variables continuas (Edad):** Se sintetizan mediante la Media y Desviación Estándar ($\text{Media} \pm \text{SD}$).
+>
+> - **Variables categóricas:** Para el grupo de edad, estado civil recodificado, nivel educativo, conocimiento y práctica preventiva, se reportan las frecuencias absolutas y porcentajes ($n, \%$).
+>
+> - **Columna Total y Significancia:** La columna Total resume el tamaño global de la muestra ($N$), mientras que el $p$-valor permite evaluar las diferencias entre ambos grupos mediante pruebas de hipótesis (como Chi-cuadrada). Un valor de $p < 0.05$ confirma una asociación estadísticamente significativa entre el factor evaluado y la actitud del paciente.
+
+### d. Tabla 3 Interactiva con `DT`
+
+```{r}
+#| message: false
+#| warning: false
+
+library(DT)
+
+# Crear tabla interactiva con búsqueda y paginación
+datatable(
+  data_limpia,
+  caption = "Tabla Interactiva: Registro de Pacientes Evaluadas",
+  options = list(pageLength = 5, autoWidth = TRUE),
+  filter = "top"
+)
+```
+
+**Interpretación de la Tabla Dinámica:**
+
+A través del paquete `DT`, se generó un entorno interactivo y dinámico para explorar el dataset `data_cancer_limpia.csv`:
+
+- **Navegación y Paginación:** Permite consultar los registros de las pacientes organizados en páginas de 5 filas (`pageLength = 5`), facilitando la lectura sin saturar el reporte visual.
+
+- **Filtros Dinámicos e Interactivos:** La inclusión del parámetro `filter = "top"` habilita casilleros de búsqueda superior para filtrar al instante por variables categóricas o rangos numéricos de edad.
+
+- **Auditoría de Datos:** Esta herramienta permite auditar en vivo cualquier caso particular de la muestra, verificar la integridad de las 20 variables transformadas y validar los datos de origen que alimentan a la Tabla.
+
+# SEMANA 5:
+
+```{r}
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(rio)
+library(here)
+library(gridExtra) # Para múltiples gráficos en una sola página
+library(GGally)    # Para gráficos de correlación y pares
+library(forcats)   # Para manejo y ordenamiento de factores
+library(janitor)   # Para limpieza de nombres
+```
+
+**AHORA CARGAMOS Y PREPARAMOS LOS DATOS DE CÁNCER CERVICAL**
+
+```{r}
+#| message: false
+#| warning: false
+
+# Importar la base de datos de cáncer cervical desde la carpeta data
+data_cancer_0 <- import(here("data", "conoc_actit_factor_cancer_cervical.csv"))
+
+# Limpiar nombres de columnas y crear variables derivadas de la limpieza
+data_cancer_0 <- data_cancer_0 %>% 
+  clean_names() %>% 
+  mutate(
+    grupo_edad = case_when(
+      edad < 30 ~ "Menor de 30",
+      edad >= 30 & edad <= 50 ~ "30 a 50 años",
+      edad > 50 ~ "Mayor de 50"
+    ),
+    estado_civil_rec = case_when(
+      e_marital %in% c("casada", "conviviente") ~ "Con pareja",
+      e_marital %in% c("soltera", "divorciada", "viuda") ~ "Sin pareja",
+      TRUE ~ e_marital
+    )
+  )
+
+# Examinar estructura inicial
+str(data_cancer_0)
+```
+
+# 3. VISUALIZACIÓN DE DISTRIBUCIONES
+
+## 3.1. Conversión a Factores
+
+```{r}
+#| message: false
+#| warning: false
+
+# Convertir variables cualitativas a tipo factor para ggplot2
+data_cancer <- data_cancer_0 |> 
+  mutate(across(where(is.character), as.factor))
+
+str(data_cancer)
+```
+
+**Interpretación:**
+
+Las variables cualitativas originalmente importadas como texto (caracteres) fueron transformadas al tipo `factor` mediante la función `mutate_if(is.character, as.factor)`. Esto es un paso fundamental en R, ya que permite que `ggplot2` reconozca los niveles categóricos discretos, gestione etiquetas de forma ordenada y habilite el coloreado automático y segmentado en los gráficos posteriores.
+
+## 3.2. Variables Categóricas
+
+```{r}
+#| message: false
+#| warning: false
+
+data_cancer %>% 
+  ggplot(aes(x = fct_infreq(estado_civil_rec), fill = estado_civil_rec)) +
+  geom_bar() +
+  labs(y = "Frecuencia", x = "Estado Civil Recodificado", fill = "Estado Civil") +
+  theme_minimal()
+```
+
+**Interpretación:**
+
+Mediante la función `geom_bar()` y el ordenamiento decreciente de `fct_infreq()`, evaluamos la frecuencia absoluta del estado civil recodificado. Se observa que el grupo predominante en la muestra corresponde a mujeres 'Con pareja' (casadas y convivientes), superando notablemente al grupo 'Sin pareja'. Este ordenamiento de barras facilita la identificación visual de la categoría de mayor representatividad.
+
+## Frecuencias relativas por Nivel de Conocimiento
+
+```{r}
+#| message: false
+#| warning: false
+
+data_cancer %>% 
+  ggplot(aes(x = conocimiento, y = ..count../sum(after_stat(count)), fill = conocimiento)) +
+  geom_bar() +
+  labs(y = "Proporción", x = "Nivel de Conocimiento", fill = "Conocimiento") +
+  theme_minimal()
+```
+
+**Interpretación:**
+
+Al calcular la frecuencia relativa mediante `..count../sum(after_stat(count))`, representamos la proporción equivalente de cada categoría respecto al total ($100\%$). La gráfica permite identificar la proporción de mujeres que poseen un nivel de conocimiento 'Alto', 'Medio' o 'Bajo' sobre el cáncer cervical, evidenciando qué porcentaje de la población estudiada requiere un refuerzo de información de salud preventiva
+
+## 3.3. Variables Numéricas / Continuas
+
+```{r}
+#| message: false
+#| warning: false
+
+hist_1 <- data_cancer %>% 
+  ggplot(aes(x = edad)) +
+  geom_histogram(bins = 15, color = "white", fill = "cornflowerblue") +
+  labs(y = "Frecuencia", x = "Edad (años)") +
+  theme_minimal()
+
+hist_2 <- data_cancer %>% 
+  ggplot(aes(x = edad)) +
+  geom_histogram(aes(y = ..density..), bins = 15, color = "white", fill = "salmon") +
+  labs(y = "Densidad", x = "Edad (años)") +
+  theme_minimal()
+
+# Visualizar ambos histogramas juntos
+grid.arrange(hist_1, hist_2, ncol = 2)
+```
+
+INTERPRETACIÓN:
+
+Al examinar la variable continua `edad`, comparamos el histograma de frecuencias absolutas con el de curva de densidad mediante `grid.arrange()`. Se aprecia que la distribución de las edades en la muestra presenta un comportamiento unimodal con ligera simetría, concentrando la mayor proporción de participantes en los rangos de edad de adultos jóvenes y adultos maduros (alrededor de los 30 a 50 años).
+
+### Diagrama de Cajas y Bigotes (Boxplot) para la Edad de Inicio Sexual
+
+```{r}
+#| message: false
+#| warning: false
+
+data_cancer %>% 
+  ggplot(aes(y = edad_relacion_sexual)) +
+  geom_boxplot(fill = "mediumturquoise", color = "darkslategrey") +
+  theme_minimal() +
+  theme(axis.text.x = element_blank(), axis.ticks.x = element_blank()) +
+  labs(y = "Edad de Inicio de Relaciones Sexuales")
+```
+
+**Interpretación:**
+
+El diagrama de cajas y bigotes (`geom_boxplot`) permite resumir la distribución de la edad de inicio de relaciones sexuales a través de sus cinco números estadísticos centrales: la línea central señala la mediana, la caja abarca el rango intercuartílico (Q1 a Q3) y las líneas extremas (bigotes) representan la variabilidad sin atípicos. Los puntos ubicados fuera de los bigotes identifican los valores atípicos (*outliers*), mostrando casos puntuales de inicio sexual a edades tempranas.
+
+# 4. Visualizando Variables Categóricas versus Categóricas y Continuas
+
+## 4.1. Categórica vs. Categórica (Barras Agrupadas y Proporciones)
+
+### Distribución de la Actitud según el Nivel de Conocimiento
+
+```{r}
+#| message: false
+#| warning: false
+
+data_cancer %>% 
+  ggplot(aes(x = conocimiento, fill = actitud)) +
+  geom_bar(position = "dodge") +
+  labs(y = "Frecuencia", x = "Nivel de Conocimiento", fill = "Actitud") +
+  theme_minimal()
+```
+
+**Interpretación:**
+
+Mediante un gráfico de barras agrupadas (`position = "dodge"`), comparamos la distribución de la actitud según el nivel de conocimiento sobre el cáncer cervical. Se observa de manera directa cómo el grupo con conocimiento alto o medio concentra una mayor proporción de pacientes con actitud positiva en comparación con el grupo de conocimiento bajo.
+
+Proporciones Cruzadas: Nivel de Conocimiento vs. Práctica Preventiva
+
+```{r}
+#| message: false
+#| warning: false
+
+data_cancer %>% 
+  group_by(conocimiento, practica) %>% 
+  count() %>% 
+  group_by(conocimiento) %>% 
+  mutate(Proporcion = n / sum(n)) %>% 
+  ggplot(aes(x = conocimiento, y = Proporcion, fill = practica)) +
+  geom_bar(position = "dodge", stat = "identity") +
+  labs(y = "Proporción en cada nivel", x = "Nivel de Conocimiento", fill = "Práctica Preventiva") +
+  theme_minimal()
+```
+
+**Interpretación:**
+
+Al calcular las proporciones intragrupo, estandarizamos el tamaño de cada nivel para realizar una comparación justa. Esta gráfica permite analizar si a mayor nivel de conocimiento sobre la enfermedad aumenta la proporción de pacientes que realizan prácticas preventivas correctas.
+
+## 4.2. Continuas vs. Categóricas (Promedios con Barras de Error y Boxplots)
+
+### Edad Promedio por Actitud y Práctica ($\text{Media} \pm \text{SD}$)
+
+```{r}
+#| message: false
+#| warning: false
+
+data_cancer %>% 
+  group_by(actitud, practica) %>% 
+  summarise(
+    n = n(),
+    promedio = mean(edad, na.rm = TRUE),
+    de = sd(edad, na.rm = TRUE),
+    .groups = "drop"
+  ) %>% 
+  ggplot(aes(x = actitud, y = promedio, fill = practica)) +
+  geom_bar(stat = "identity", position = "dodge") +
+  geom_errorbar(aes(ymin = promedio - de, ymax = promedio + de),
+                width = 0.3, position = position_dodge(0.9)) +
+  labs(y = "Edad Promedio (años)", x = "Actitud", fill = "Práctica Preventiva") +
+  theme_minimal()
+```
+
+**Interpretación:**
+
+Representamos la edad promedio agrupada por la actitud y la práctica preventiva mediante barras de error de desviación estándar (`geom_errorbar`). Nos permite evaluar la variabilidad en la edad entre los diferentes subgrupos clínicos.
+
+**Boxplots Comparativos (Edad por Actitud y Procedencia)**
+
+```{r}
+#| message: false
+#| warning: false
+
+data_cancer %>% 
+  ggplot(aes(x = actitud, y = edad, fill = procedencia)) +
+  geom_boxplot() +
+  labs(y = "Edad (años)", x = "Actitud Frente al Cáncer Cervical", fill = "Procedencia") +
+  theme_minimal()
+```
+
+**Interpretación:**
+
+El gráfico de cajas agrupado compara las distribuciones continuas de la edad en función de dos variables categóricas simultáneas (`actitud` y `procedencia`). Permite observar diferencias en las medianas y la dispersión intercuartílica entre pacientes de procedencia urbana versus rural.
+
+# 5. Visualización de Variables Continuas versus Continuas
+
+## 5.1. Diagrama de Dispersión con Línea de Tendencia Lineal
+
+```{r}
+#| message: false
+#| warning: false
+
+data_cancer %>% 
+  ggplot(aes(x = edad_relacion_sexual, y = parejas_sex)) +
+  geom_point(color = "darkblue", alpha = 0.7) +
+  geom_smooth(method = "lm", se = TRUE, color = "red") +
+  labs(x = "Edad de Inicio de Relaciones Sexuales", y = "Número de Parejas Sexuales") +
+  theme_minimal()
+```
+
+**Interpretación:**
+
+Mediante un gráfico de dispersión (`geom_point`) y una recta de regresión lineal (`geom_smooth(method = "lm")`), evaluamos la relación cuantitativa entre la edad de inicio sexual y el número de parejas sexuales. La pendiente de la recta indica la dirección de la tendencia entre ambas variables continuas.
+
+**5.2. Matriz de Correlaciones y Distribución Combinada (`ggpairs`)**
+
+```{r}
+#| message: false
+#| warning: false
+
+data_cancer %>% 
+  select(edad, edad_relacion_sexual, parejas_sex, num_hijos) %>% 
+  ggpairs(columnLabels = c("Edad", "Edad Sexo", "Parejas Sex", "Num Hijos"))
+```
+
+**Interpretación:**
+
+Usando la función `ggpairs()` del paquete `GGally`, generamos una matriz integral que combina en un solo panel:
+
+1.  En la diagonal: la distribución univariada de cada variable continua.
+
+2.  En la parte inferior: los diagramas de dispersión de cada par de variables.
+
+3.  En la parte superior: los coeficientes de correlación de Pearson, permitiendo auditar de manera inmediata qué variables presentan una correlación estadísticamente relevante.
+
+**6. Exportación de Figuras**
+
+```{r}
+#| eval: false
+
+library(ggplot2)
+
+ggsave(
+  "grafico_cancer_cervical.png",
+  width = 8,
+  height = 5,
+  dpi = 300
+)
+```
+
+**Interpretación:**
+
+La función `ggsave()` exporta la última figura generada o un objeto de gráfico guardado a un archivo de alta resolución ($300 \text{ DPI}$), apto para publicaciones académicas o presentaciones de investigación.
+
+# **Semana 06: Cálculo de Tamaño Muestral**.
+
+## 1. Formulación de Hipótesis y Marco Metodológico
+
+*Planteamiento del Caso:* Con el propósito de determinar los conocimientos, actitudes y prácticas sobre citología cervical y prevención del cáncer de cuello uterino, se toma como referencia el estudio publicado en 2024 por Morales Arauza (Ciencia Latina Revista Científica Multidisciplinar, DOI: 10.37811/cl_rcm.v8i4.13011), el cual reportó que el 45.7% de las mujeres evaluadas presentó un nivel de conocimiento alto sobre el procedimiento. Asumiendo un nivel de confianza del 95% y un margen de error del 5%, se estima el tamaño muestral requerido considerando una tasa de no respuesta o pérdida del 15%.
+
+```{r}
+# Parámetros del estudio de referencia (Morales Arauza, 2024)
+confianza <- 0.95
+z <- qnorm(1 - (1 - confianza) / 2)
+p <- 0.457   # 45.7% de conocimiento alto reportado
+q <- 1 - p
+error <- 0.05
+
+# Cálculo del tamaño de muestra base
+n_base <- ceiling((z^2 * p * q) / (error^2))
+n_base
+
+# Ajuste por tasa de pérdida del 15%
+tasa_perdida <- 0.15
+n_final <- ceiling(n_base / (1 - tasa_perdida))
+n_final
+```
+
+*Resultado e Interpretación:* Utilizando los parámetros epidemiológicos del estudio de referencia de 2024, el sistema determinó una muestra base requerida de 382 pacientes, la cual, al aplicarle el factor de corrección por una tasa de pérdidas del 15%, establece una meta final de 450 participantes para garantizar la representatividad estadística del estudio.
+
+# **SEMANA 07: PRUEBAS DE BONDAD DE AJUSTE Y NORMALIDAD**
+
+## 1. Prueba de Normalidad (Shapiro-Wilk) para Variables Continuas
+
+Evaluamos si nuestras variables numéricas continuas (edad y edad_relacion_sexual) provienen de una distribución normal para decidir qué pruebas estadísticas usar posteriormente.
+
+- ***Hipótesis:***
+
+  $H_0$: La variable presenta una distribución normal ($p \ge 0.05$).
+
+  $H_1$: La variable no presenta una distribución normal ($p < 0.05$).
+
+- Código en R:
+
+```{r}
+# 1. Prueba de normalidad para la Edad de las pacientes
+shapiro.test(data_cancer_cervical$edad)
+
+# 2. Prueba de normalidad para la Edad de inicio de relaciones sexuales
+shapiro.test(data_cancer_cervical$edad_relacion_sexual)
+```
+
+**Interpretación de los Resultados:**
+
+**1. Para la Edad de las pacientes (edad):**
+
+- **Estadístico:** W = 0.92559
+
+- **Valor 𝑝:** 𝑝 =4.845 ×10−9 (es decir, 0.000000004845)
+
+- **Decisión e Interpretación:** Como el valor 𝑝 \<0.05, se rechaza la hipótesis nula (𝐻0) y se acepta la alternativa (𝐻1). Por lo tanto, se concluye que los datos de la edad de las pacientes no provienen de una distribución normal
+
+**2. Para la Edad de inicio de relaciones sexuales (edad_relacion_sexual):**
+
+- **Estadístico:** 𝑊 =0.89182
+
+- **Valor 𝑝:** 𝑝 =2.045 ×10−11 (es decir, 0.00000000002045)
+
+- **Decisión e Interpretación:** Como el valor 𝑝 \<0.05, se rechaza la hipótesis nula (𝐻0) y se acepta la alternativa (𝐻1). Por lo tanto, se concluye que los datos de la edad de inicio de relaciones sexuales tampoco siguen una distribución normal.
+
+## 1.2: Prueba de Chi-cuadrado de Bondad de Ajuste
+
+- **Hipótesis:**
+
+  - $H_0$: No existe diferencia significativa entre las proporciones observadas y las esperadas ($p \ge 0.05$).
+
+  - $H_1$: Existe diferencia significativa entre las proporciones observadas y las esperadas ($p < 0.05$).
+
+```{r}
+# 1. Ver las frecuencias observadas de la variable conocimiento
+tabla_conocimiento <- table(data_cancer_cervical$conocimiento)
+tabla_conocimiento
+
+# 2. Aplicar la prueba de Chi-cuadrado de bondad de ajuste
+chisq.test(x = tabla_conocimiento, p = rep(1/length(tabla_conocimiento), length(tabla_conocimiento)))
+```
+
+**Interpretación:**
+
+- **Estadístico de prueba:** $\chi^2 = 63.651$ ($df = 3$)
+
+- **Valor** $p$: $p = 9.745 \times 10^{-14}$
+
+- **Decisión e Interpretación:** Dado que el valor $p = 9.745 \times 10^{-14} < 0.05$, se rechaza la hipótesis nula ($H_0$) y se acepta la hipótesis alternativa ($H_1$). Por lo tanto, se concluye que **l**as proporciones observadas de los niveles de conocimiento sobre cáncer cervical difieren significativamente de una distribución equitativa esperada (predominando el nivel alto con 85 pacientes frente a solo 6 que no conocen).
+
+# SEMANA 09:
+
+## 1. Regresión Lineal Simple
+
+Pasamos ahora a la Semana 09, empezando con la Regresión Lineal Simple, evaluando si la `edad` de las pacientes influye en el número de hijos (`num_hijos`).
+
+- **Variables:**
+
+  - Variable Dependiente ($Y$): Número de hijos (`num_hijos`)
+
+  - Variable Independiente ($X$): Edad (`edad`)
+
+- **Hipótesis:**
+
+  - $H_0$: La edad y el número de hijos no presentan una relación lineal ($p \ge 0.05$).
+
+  - $H_1$: La edad y el número de hijos sí presentan una relación lineal ($p < 0.05$).
+
+```{r}
+
+# 1. Ajustar el modelo de regresión lineal simple
+modelo_cancer <- lm(num_hijos ~ edad, data = data_cancer_cervical)
+
+# 2. Ver los resultados detallados
+summary(modelo_cancer)
+
+library(ggplot2)
+
+data_cancer_cervical |> 
+  ggplot(aes(x = edad, y = num_hijos)) +
+  geom_point(color = "steelblue", alpha = 0.6, size = 2) +
+  geom_smooth(method = "lm", color = "darkred", fill = "pink", se = TRUE) +
+  labs(
+    title = "Regresión Lineal: Número de Hijos según la Edad",
+    x = "Edad de la paciente (años)",
+    y = "Número de hijos"
+  ) +
+  theme_minimal()
+```
+
+**Interpretación:**
+
+- **Ecuación del modelo:**
+
+Número de hijos = -0.80975 + 0.06319 x Edad
+
+*(En promedio, por cada año adicional de edad, el número de hijos aumenta en* $0.063$ unidades).
+
+- **Coeficiente de determinación (**$R^2$):
+
+  - $R^2 = 0.2911$
+
+  - **Interpretación:** El $29.11\%$ de la variabilidad en el número de hijos de las pacientes es explicada por la edad.
+
+- **Prueba de Hipótesis y Valor** $p$:
+
+  - **Estadístico:** $t = 9.418$
+
+  - **Valor** $p$: $p < 2 \times 10^{-16}$ ($p < 0.001$)
+
+  - **Decisión e Interpretación:** Dado que el valor $p < 0.05$, se rechaza la hipótesis nula ($H_0$) y se acepta la hipótesis alternativa ($H_1$). Por lo tanto, se concluye que la edad y el número de hijos presentan una relación lineal estadísticamente significativa.
+
+## 2. Prueba t de Student para Muestras Independientes
+
+Pasamos a la Prueba t de Student, donde compararemos una variable continua (por ejemplo, la `edad` o `edad_relacion_sexual`) entre dos grupos independientes (por ejemplo, según la `procedencia` o el antecedente de tamizaje/diagnóstico).
+
+```{r}
+# 1. Comprobar igualdad de varianzas entre los grupos (Prueba F)
+var.test(edad ~ procedencia, data = data_cancer_cervical)
+
+# 2. Realizar la prueba t de Student para muestras independientes
+t.test(edad ~ procedencia, data = data_cancer_cervical, var.equal = TRUE)
+
+data_cancer_cervical |> 
+  filter(!is.na(procedencia)) |> 
+  ggplot(aes(x = procedencia, y = edad, fill = procedencia)) +
+  geom_boxplot(alpha = 0.7, outlier.shape = NA) +
+  geom_jitter(width = 0.2, alpha = 0.3, color = "black") +
+  labs(
+    title = "Comparación de Edad según Procedencia (Prueba t)",
+    x = "Procedencia",
+    y = "Edad (años)"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+### Interpretación:
+
+1.  **Prueba F de Homogeneidad de Varianzas:**
+
+    - **Estadístico:** $F = 0.94718$, $p = 0.7795$ ($p > 0.05$).
+
+    - **Conclusión:** Como $p > 0.05$, las varianzas entre ambos grupos son iguales (se valida el uso de `var.equal = TRUE`).
+
+2.  **Prueba t de Student:**
+
+    - **Estadístico de prueba:** $t = 0.45846$ ($df = 216$).
+
+    - **Valor** $p$: $p = 0.6471$.
+
+    - **Medias muestrales:** Grupo rural = $45.76$ años; Grupo urbano = $45.06$ años.
+
+    - **Decisión e Interpretación:** Dado que el valor $p = 0.6471 \ge 0.05$, se acepta la hipótesis nula ($H_0$) y se rechaza la alternativa ($H_1$). Por lo tanto, se concluye que no existe una diferencia estadísticamente significativa en la edad promedio entre las pacientes de procedencia rural y urbana.
+
+## 3. Análisis de Varianza / ANOVA de una vía
+
+Pasamos al último análisis de la práctica: el ANOVA de una vía, donde compararemos una variable continua (por ejemplo, la `edad`) entre 3 o más grupos (por ejemplo, según el nivel educativo `n_educacion` o estado civil).
+
+```{r}
+# 1. Asegurar que la variable categórica sea factor
+data_cancer_cervical <- data_cancer_cervical |> 
+  mutate(n_educacion = as.factor(n_educacion))
+
+# 2. Prueba de Levene para homogeneidad de varianzas
+library(car)
+leveneTest(edad ~ n_educacion, data = data_cancer_cervical)
+
+# 3. Ejecutar el ANOVA de una vía
+res_anova <- aov(edad ~ n_educacion, data = data_cancer_cervical)
+summary(res_anova)
+
+data_cancer_cervical |> 
+  filter(!is.na(n_educacion)) |> 
+  ggplot(aes(x = as.factor(n_educacion), y = edad, fill = n_educacion)) +
+  geom_boxplot(alpha = 0.7) +
+  labs(
+    title = "Distribución de la Edad según Nivel Educativo (ANOVA)",
+    x = "Nivel Educativo",
+    y = "Edad (años)",
+    fill = "Nivel"
+  ) +
+  theme_minimal()
+```
+
+**Interpretación:**
+
+1.  **Prueba de Levene para Homogeneidad de Varianzas:**
+
+    - **Estadístico:** $F = 1.9535$, $p = 0.1443$ ($p > 0.05$).
+
+    - **Conclusión:** Como el valor $p > 0.05$, se cumple el supuesto de igualdad de varianzas entre los grupos educativos.
+
+2.  **Análisis de Varianza (ANOVA de una vía):**
+
+    - **Hipótesis:**
+
+      - $H_0$: No existe diferencia en la edad promedio entre los distintos niveles educativos ($p \ge 0.05$).
+
+      - $H_1$: Al menos un nivel educativo presenta una edad promedio significativamente diferente ($p < 0.05$).
+
+    - **Estadístico de prueba:** $F = 3.778$ ($df = 2, 215$).
+
+    - **Valor** $p$: $p = 0.0244$.
+
+    - **Decisión e Interpretación:** Dado que el valor $p = 0.0244 < 0.05$, se rechaza la hipótesis nula ($H_0$) y se acepta la hipótesis alternativa ($H_1$). Por lo tanto, se concluye que existe una diferencia estadísticamente significativa en la edad promedio según el nivel educativo de las pacientes.
+
+## 4. Prueba Post-Hoc de Tukey
+
+Como el ANOVA salió significativo ($p = 0.0244$), agrega esta línea al final de tu bloque en R para cumplir al 100% con el modelo de tu profesora:
+
+```{r}
+# Prueba Post-Hoc de Tukey para identificar qué niveles educativos difieren
+TukeyHSD(res_anova)
+
+library(ggplot2)
+library(dplyr)
+
+# Gráfico para ANOVA y Post-Hoc (Edad según Nivel Educativo)
+data_cancer_cervical |> 
+  filter(!is.na(n_educacion)) |> 
+  mutate(n_educacion = as.factor(n_educacion)) |> 
+  ggplot(aes(x = n_educacion, y = edad, fill = n_educacion)) +
+  geom_boxplot(alpha = 0.6, outlier.shape = NA) +
+  geom_jitter(width = 0.2, alpha = 0.4, size = 1.5, color = "darkslategrey") +
+  labs(
+    title = "Comparación de la Edad según Nivel Educativo (ANOVA y Tukey)",
+    subtitle = "Se observa la diferencia significativa entre Superior y Primaria",
+    x = "Nivel Educativo",
+    y = "Edad de la paciente (años)",
+    fill = "Nivel"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+**Interpretación:**
+
+- **Comparación `superior - primaria`:** Diferencia de medias = $-13.49$ años, $p \text{ adj} = 0.0226 < 0.05$ (Estadísticamente significativa).
+
+- **Comparación `secundaria - primaria`:** Diferencia de medias = $-11.88$ años, $p \text{ adj} = 0.0615 \ge 0.05$ (No significativa).
+
+- **Comparación `superior - secundaria`:** Diferencia de medias = $-1.61$ años, $p \text{ adj} = 0.6328 \ge 0.05$ (No significativa).
+
+- **Conclusión Final:** Al aplicar la prueba de comparaciones múltiples de Tukey, se identifica que la diferencia estadísticamente significativa en la edad promedio ocurre específicamente entre las pacientes con nivel educativo superior y nivel educativo primaria ($p = 0.0226$), siendo en promedio $13.49$ años más jóvenes las pacientes con educación superior respecto a las de primaria. Entre los demás niveles educativos no existen diferencias significativas.
+
+# **SEMANA 10: Modelos de Regresión No Lineal y Asociación No Paramétrica**
+
+```{r}
+library(tidyverse)
+library(MASS)       # Para Regresión Logística Ordinal (polr)
+library(brant)      # Para verificar supuesto de odds proporcionales
+library(broom)      # Para tablas limpias de modelos (OR e IRR)
+library(knitr)      # Para tablas formales en Word/HTML
+```
+
+```{r}
+# 1. Crear tabla de contingencia y convertirla a formato de datos
+tabla_chi_df <- as.data.frame.matrix(
+  table(data_cancer_cervical$procedencia, data_cancer_cervical$conocimiento)
+)
+
+# 2. Generar tabla formal con diseño científico
+tabla_chi_df %>% 
+  gt(rownames_to_stub = TRUE) %>% 
+  tab_header(
+    title = md("**Tabla 1. Distribución del Nivel de Conocimiento según Procedencia**"),
+    subtitle = "Prueba de Chi-cuadrado de Independencia"
+  ) %>% 
+  tab_stubhead(label = "Procedencia") %>% 
+  opt_stylize(style = 1, color = "blue")
+```
+
+### 2. Regresión Logística Binaria (Tabla de Odds Ratios)
+
+```{r}
+library(gtsummary)
+library(tidyverse)
+
+data_cancer_cervical <- data_cancer_cervical %>% 
+  mutate(actitud_bin = if_else(actitud == "positiva", 1, 0))
+
+modelo_logit <- glm(actitud_bin ~ edad + n_educacion + procedencia, 
+                    data = data_cancer_cervical, 
+                    family = binomial(link = "logit"))
+
+modelo_logit %>% 
+  tbl_regression(
+    exponentiate = TRUE,
+    label = list(
+      edad ~ "Edad (años)",
+      n_educacion ~ "Nivel educativo",
+      procedencia ~ "Procedencia"
+    )
+  ) %>% 
+  bold_labels() %>% 
+  bold_p() %>% 
+  modify_caption("**Tabla 2. Factores asociados (Odds Ratios) - Regresión Logística Binaria**")
+```
+
+### 3. Regresión de Poisson (Tabla de IRR para Conteo)
+
+```{r}
+library(gtsummary)
+library(tidyverse)
+
+# Modelo de Poisson para la variable de conteo (num_hijos)
+modelo_poisson <- glm(num_hijos ~ edad + edad_relacion_sexual + procedencia, 
+                      data = data_cancer_cervical, 
+                      family = poisson(link = "log"))
+
+# Tabla formal con gtsummary para razones de tasa de incidencia (IRR)
+modelo_poisson %>% 
+  tbl_regression(
+    exponentiate = TRUE,
+    label = list(
+      edad ~ "Edad (años)",
+      edad_relacion_sexual ~ "Edad de inicio sexual (años)",
+      procedencia ~ "Procedencia"
+    )
+  ) %>% 
+  bold_labels() %>% 
+  bold_p() %>% 
+  modify_caption("**Tabla 3. Razones de Tasa de Incidencia (IRR) - Regresión de Poisson**")
+```
+
+### 4. Correlaciones No Paramétricas (Spearman y Kendall)
+
+```{r}
+library(knitr)
+library(ggplot2)
+
+# Cálculo de correlaciones no paramétricas
+spearman_res <- cor.test(data_cancer_cervical$edad, data_cancer_cervical$edad_relacion_sexual, method = "spearman", exact = FALSE)
+kendall_res  <- cor.test(data_cancer_cervical$edad, data_cancer_cervical$edad_relacion_sexual, method = "kendall")
+
+res_cor <- tibble(
+  Método = c("Rho de Spearman", "Tau-b de Kendall"),
+  Coeficiente = c(spearman_res$estimate, kendall_res$estimate),
+  `Valor p` = c(spearman_res$p.value, kendall_res$p.value)
+)
+
+kable(res_cor, digits = 4, caption = "Tabla 4. Coeficientes de correlación no paramétrica entre Edad y Edad de Inicio Sexual")
+
+# Gráfico de dispersión
+ggplot(data_cancer_cervical, aes(x = edad, y = edad_relacion_sexual)) +
+  geom_point(alpha = 0.5, color = "#1f77b4", size = 2) +
+  geom_smooth(method = "loess", color = "#d62728", fill = "#ff9896", se = TRUE) +
+  labs(
+    title = "Correlación Monótona No Paramétrica",
+    subtitle = "Relación entre la Edad y la Edad de Inicio de Relaciones Sexuales",
+    x = "Edad de la paciente (años)",
+    y = "Edad de primera relación sexual (años)"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(plot.title = element_text(face = "bold", color = "#0f3769"))
+```
+
+# SEMANA 11: Análisis de Supervivencia y Riesgos Proporcionales
+
+## 1. Definición del tiempo (edad en años) y el evento de interés
+
+```{r}
+library(survival)
+library(survminer)
+library(gtsummary)
+library(gt)
+library(tidyverse)
+
+data_cancer_cervical <- data_cancer_cervical %>%
+  mutate(
+    tiempo_años = edad,
+    evento_clinico = if_else(actitud == "positiva", 1, 0)
+  )
+```
+
+## 2. Tabla Global de Kaplan-Meier
+
+```{r}
+km_global <- survfit(Surv(tiempo_años, evento_clinico) ~ 1, data = data_cancer_cervical)
+
+km_global %>%
+  tbl_survfit(
+    probs = 0.5,
+    label_header = "**Mediana de Supervivencia (IC 95%)**"
+  ) %>%
+  modify_caption("**Tabla 1. Estimación Global de Supervivencia de Kaplan-Meier (n = 218)**") %>%
+  as_gt() %>%
+  opt_stylize(style = 1, color = "blue")
+```
+
+## 3. Curvas de Kaplan-Meier estratificadas y Prueba de Log-Rank
+
+```{r}
+km_procedencia <- survfit(Surv(tiempo_años, evento_clinico) ~ procedencia, 
+                          data = data_cancer_cervical)
+
+logrank_test <- survdiff(Surv(tiempo_años, evento_clinico) ~ procedencia, 
+                         data = data_cancer_cervical)
+logrank_test
+
+ggsurvplot(
+  km_procedencia,
+  data = data_cancer_cervical,
+  pval = TRUE,
+  pval.method = TRUE,
+  conf.int = TRUE,
+  risk.table = TRUE,
+  risk.table.col = "strata",
+  palette = c("#1f77b4", "#d62728"),
+  legend.title = "Procedencia",
+  legend.labs = c("Rural", "Urbano"),
+  title = "Curvas de Supervivencia de Kaplan-Meier según Procedencia",
+  xlab = "Tiempo / Edad de la paciente (años)",
+  ylab = "Probabilidad acumulada de supervivencia",
+  ggtheme = theme_minimal()
+)
+```
+
+4.Modelo de Regresión de Cox y Forest Plot
+
+```{r}
+
+modelo_cox <- coxph(Surv(tiempo_años, evento_clinico) ~ n_educacion + procedencia + edad_relacion_sexual, 
+                    data = data_cancer_cervical)
+
+test_ph <- cox.zph(modelo_cox)
+test_ph
+
+# Tabla formal de Hazard Ratios (HR) con bordes y estilo azul
+modelo_cox %>%
+  tbl_regression(
+    exponentiate = TRUE,
+    label = list(
+      n_educacion ~ "Nivel educativo",
+      procedencia ~ "Procedencia",
+      edad_relacion_sexual ~ "Edad de inicio sexual (años)"
+    )
+  ) %>%
+  bold_labels() %>%
+  bold_p() %>%
+  modify_caption("**Tabla 2. Modelo Multivariado de Riesgos Proporcionales de Cox (Hazard Ratios)**") %>%
+  as_gt() %>%
+  opt_stylize(style = 1, color = "blue")
+
+# Forest Plot
+ggforest(
+  modelo_cox, 
+  data = data_cancer_cervical, 
+  main = "Hazard Ratios (IC 95%) - Modelo de Regresión de Cox",
+  cpositions = c(0.02, 0.22, 0.4),
+  fontsize = 0.85,
+  refLabel = "Referencia",
+  noDigits = 2
+)
+```
+
+# SEMANA 12: Análisis Multivariado Avanzado y Reducción Dimensional
+
+## 1. Cálculo del Análisis de Componentes Principales (PCA)
+
+```{r}
+library(tidyverse)
+library(gtsummary)
+library(gt)
+
+# Selección de variables cuantitativas y ejecución del PCA escalado
+datos_pca <- data_cancer_cervical %>% 
+  dplyr::select(edad, edad_relacion_sexual, num_hijos) %>% 
+  drop_na()
+
+pca_resultado <- prcomp(datos_pca, scale = TRUE)
+```
+
+### 2. Descomposición de la Varianza Explicada
+
+A continuación, extraemos la proporción de varianza explicada por cada dimensión ortogonal para determinar cuántas componentes resumen adecuadamente el perfil clínico de las pacientes.
+
+```{r}
+# Tabla de descomposición de la varianza
+varianza_df <- data.frame(
+  Componente = c("Componente 1 (PC1)", "Componente 2 (PC2)", "Componente 3 (PC3)"),
+  Desviacion_Estandar = round(pca_resultado$sdev, 4),
+  Proporcion_Varianza = paste0(round((pca_resultado$sdev^2 / sum(pca_resultado$sdev^2)) * 100, 2), "%"),
+  Varianza_Acumulada = paste0(round(cumsum(pca_resultado$sdev^2 / sum(pca_resultado$sdev^2)) * 100, 2), "%")
+)
+
+varianza_df %>% 
+  gt() %>% 
+  tab_header(
+    title = md("**Tabla 1. Descomposición de la Varianza en Componentes Principales**"),
+    subtitle = "Reducción dimensional de variables clínicas y sociodemográficas"
+  ) %>% 
+  cols_label(
+    Componente = "Componente Principal",
+    Desviacion_Estandar = "Desviación Estándar",
+    Proporcion_Varianza = "Proporción de Varianza",
+    Varianza_Acumulada = "Varianza Acumulada"
+  ) %>% 
+  opt_stylize(style = 1, color = "blue")
+```
+
+### 3. Proyección Multivariada de Pacientes según Nivel de Conocimiento
+
+Finalmente, proyectamos las observaciones sobre los dos primeros ejes principales (PC1 y PC2) para observar cómo se agrupan las pacientes según su nivel de conocimiento preventivo frente al cáncer cervical.
+
+```{r}
+# Incorporación de coordenadas principales al conjunto de datos
+datos_grafico_pca <- data_cancer_cervical %>% 
+  drop_na(edad, edad_relacion_sexual, num_hijos) %>% 
+  mutate(
+    PC1 = pca_resultado$x[, 1],
+    PC2 = pca_resultado$x[, 2]
+  )
+
+var_pc1 <- round((pca_resultado$sdev[1]^2 / sum(pca_resultado$sdev^2)) * 100, 2)
+var_pc2 <- round((pca_resultado$sdev[2]^2 / sum(pca_resultado$sdev^2)) * 100, 2)
+
+# Gráfico de dispersión multivariado
+ggplot(datos_grafico_pca, aes(x = PC1, y = PC2, color = conocimiento)) +
+  geom_point(alpha = 0.75, size = 2.5) +
+  stat_ellipse(level = 0.68, linetype = "dashed", linewidth = 0.7) +
+  labs(
+    title = "Análisis de Componentes Principales (PCA)",
+    subtitle = "Distribución multivariada según el nivel de conocimiento preventivo",
+    x = paste0("Dimensión 1 (", var_pc1, "% de la varianza)"),
+    y = paste0("Dimensión 2 (", var_pc2, "% de la varianza)"),
+    color = "Nivel de Conocimiento"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", color = "#0f3769"),
+    panel.grid.minor = element_blank(),
+    legend.position = "right"
+  )
+```
+
+# **SEMANA 14: Aplicación e Interpretación de Modelos de Regresión**
+
+## Regresión Logística Binaria: Factores asociados a Actitud Positiva
+
+```{r}
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(gtsummary)
+library(gt)
+
+datos_reg <- data_cancer_cervical %>%
+  mutate(
+    actitud_bin = if_else(actitud == "positiva", 1, 0),
+    n_educacion = as.factor(n_educacion),
+    procedencia = as.factor(procedencia)
+  )
+
+modelo_logit <- glm(
+  actitud_bin ~ edad + n_educacion + procedencia,
+  data = datos_reg,
+  family = binomial(link = "logit")
+)
+
+modelo_logit %>%
+  tbl_regression(
+    exponentiate = TRUE,
+    label = list(
+      edad ~ "Edad (años)",
+      n_educacion ~ "Nivel educativo",
+      procedencia ~ "Procedencia"
+    )
+  ) %>%
+  bold_labels() %>%
+  bold_p() %>%
+  modify_caption("**Tabla 1. Regresión Logística Binaria para Actitud Preventiva Positiva**") %>%
+  as_gt() %>%
+  opt_stylize(style = 1, color = "blue")
+```
+
+**Interpretación de resultados:** En la tabla podemos observar que la edad no presenta una relación estadísticamente significativa con la actitud preventiva positiva frente al cáncer cervical, con un valor de *p* = 0.5 \> 0.05 (IC 95%: 0.98 – 1.04) y un OR = 1.01. Con respecto al nivel educativo, se evidencia que el nivel secundaria no muestra asociación estadísticamente significativa respecto al nivel primaria (categoría de referencia), con *p* = 0.4 \> 0.05 (IC 95%: 0.36 – 57.0) y OR = 2.75; en cambio, el nivel educativo superior sí se relaciona de manera estadísticamente significativa con la actitud preventiva positiva, con un valor de *p* = 0.019 \< 0.05 (IC 95%: 2.04 – 316) y un OR = 15.3 (factor asociado positivamente), lo cual indica que contar con educación superior aumenta 15.3 veces la probabilidad de presentar una actitud preventiva positiva frente al cáncer cervical en comparación con tener nivel primaria. Finalmente, respecto a la procedencia, se observa que no existe relación estadísticamente significativa entre residir en zona urbana frente a rural y la actitud preventiva positiva, con *p* = 0.087 \> 0.05 (IC 95%: 0.31 – 1.07) y OR = 0.58.
+
+### Regresión de Poisson: Conteo del Número de Hijos
+
+```{r}
+#| message: false
+#| warning: false
+
+modelo_poisson <- glm(
+  num_hijos ~ edad + edad_relacion_sexual + procedencia,
+  data = datos_reg,
+  family = poisson(link = "log")
+)
+
+modelo_poisson %>%
+  tbl_regression(
+    exponentiate = TRUE,
+    label = list(
+      edad ~ "Edad (años)",
+      edad_relacion_sexual ~ "Edad de inicio sexual (años)",
+      procedencia ~ "Procedencia"
+    )
+  ) %>%
+  bold_labels() %>%
+  bold_p() %>%
+  modify_caption("**Tabla 2. Regresión de Poisson para el Número de Hijos (IRR)**") %>%
+  as_gt() %>%
+  opt_stylize(style = 1, color = "blue")
+```
+
+**Interpretación de resultados:** Se puede observar que la edad se asocia estadísticamente al número de hijos, con un valor de *p* \< 0.001 (IC 95%: 1.03 – 1.05); presenta un IRR = 1.04, lo cual indica que a mayor edad aumenta la tasa esperada en el número de hijos (un 4% adicional por cada año de edad). Con respecto a la edad de inicio sexual, se evidencia que se asocia estadísticamente al número de hijos, con un valor de *p* \< 0.001 (IC 95%: 0.85 – 0.94); presenta un IRR = 0.89, lo cual indica que iniciar las relaciones sexuales a mayor edad disminuye en un 11% la tasa esperada del número de hijos. Además, se puede observar que la procedencia no se asocia estadísticamente al número de hijos al comparar la zona urbana frente a la rural, con un valor de *p* = 0.7 \> 0.05 (IC 95%: 0.80 – 1.17) y un IRR = 0.97.
